@@ -4,6 +4,7 @@ import OrderBoard from './components/OrderBoard.jsx'
 import OrderComposer from './components/OrderComposer.jsx'
 import OrderDetails from './components/OrderDetails.jsx'
 import { loadOrders } from './data/orders.js'
+import { QueueContext, QueueDispatchContext } from './model/queueContext.js'
 import {
   createInitialState,
   queueReducer,
@@ -20,6 +21,8 @@ export default function App() {
     createHistory(createInitialState(loadOrders())),
   )
   const queue = history.present
+  const canUndo = history.past.length > 0
+  const canRedo = history.future.length > 0
   // id замовлення, відкритого в «Деталях», або null. У історію не входить:
   // «Скасувати дію» не закриває й не відкриває «Деталі».
   const [openedId, setOpenedId] = useState(null)
@@ -37,35 +40,34 @@ export default function App() {
   }
 
   return (
-    <div className="app">
-      <header className="app-header">
-        <h1>Черга замовлень</h1>
-        <p className="lead">
-          Нове замовлення приймають у формі, а далі воно йде колонками зліва
-          направо.
-        </p>
-      </header>
-      <div className="workspace">
-        <OrderComposer onPlace={handlePlace} />
-        <main className="queue">
-          <HistoryButtons
-            canUndo={history.past.length > 0}
-            canRedo={history.future.length > 0}
-            onUndo={() => dispatch({ type: 'undo' })}
-            onRedo={() => dispatch({ type: 'redo' })}
-          />
-          <OrderDetails
-            order={openedOrder}
-            dispatch={dispatch}
-            onClose={() => setOpenedId(null)}
-          />
-          <OrderBoard
-            queue={queue}
-            dispatch={dispatch}
-            onOpen={(order) => setOpenedId(order.id)}
-          />
-        </main>
-      </div>
-    </div>
+    <QueueContext value={{ queue, canUndo, canRedo }}>
+      <QueueDispatchContext value={dispatch}>
+        <div className="app">
+          <header className="app-header">
+            <h1>Черга замовлень</h1>
+            <p className="lead">
+              Нове замовлення приймають у формі, а далі воно йде колонками зліва
+              направо.
+            </p>
+          </header>
+          <div className="workspace">
+            <OrderComposer onPlace={handlePlace} />
+            <main className="queue">
+              <HistoryButtons
+                canUndo={canUndo}
+                canRedo={canRedo}
+                onUndo={() => dispatch({ type: 'undo' })}
+                onRedo={() => dispatch({ type: 'redo' })}
+              />
+              <OrderDetails
+                order={openedOrder}
+                onClose={() => setOpenedId(null)}
+              />
+              <OrderBoard onOpen={(order) => setOpenedId(order.id)} />
+            </main>
+          </div>
+        </div>
+      </QueueDispatchContext>
+    </QueueContext>
   )
 }
