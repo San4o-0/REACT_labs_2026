@@ -1,41 +1,54 @@
 import { createContext, use } from 'react'
+import { useStore } from 'zustand'
+import { useShallow } from 'zustand/react/shallow'
 
 /**
- * Контексти черги замовлень і хуки, які їх читають.
+ * Контекст черги замовлень і хуки, які його читають.
  *
- * §4.4. Створіть і експортуйте тут два контексти, кожен через
- * createContext(null):
- *   QueueContext          значення — { queue, canUndo, canRedo }: стан
- *                         черги (present з історії) і чи є що скасувати
- *                         й повторити;
- *   QueueDispatchContext  значення — dispatch ред'юсера черги.
+ * Чергу зберігає сховище Zustand, яке створює QueueProvider. Через контекст
+ * передається саме сховище, а не стан: компонент підписується на потрібну
+ * йому частину сховища через селектор і рендериться знову, лише коли ця
+ * частина змінилася.
  *
- * §4.5. Хуки для компонентів. Кожен читає свій контекст, а якщо компонент
- * рендериться не всередині <QueueProvider>, кидає помилку, у тексті якої
- * названо QueueProvider.
+ * Хуки повертають те саме, що й до Zustand, тож компоненти про сховище не
+ * знають. Якщо компонент рендериться не всередині <QueueProvider>, хук
+ * кидає помилку, у тексті якої названо QueueProvider.
  *
  * Вимоги — у тестах tests/queueContext.test.jsx і
  * tests/QueueProvider.test.jsx.
  */
+export const QueueStoreContext = createContext(null)
 
-export const QueueContext = createContext(null)
+function useQueueStore(hookName) {
+  const store = use(QueueStoreContext)
+  if (store === null) {
+    throw new Error(`${hookName} must be used within a QueueProvider`)
+  }
+  return store
+}
 
-export const QueueDispatchContext = createContext(null)
+function selectQueue(state) {
+  return {
+    queue: state.history.present,
+    canUndo: state.history.past.length > 0,
+    canRedo: state.history.future.length > 0,
+  }
+}
+
+function selectDispatch(state) {
+  return state.dispatch
+}
 
 /** { queue, canUndo, canRedo } з найближчого QueueProvider. */
 export function useQueue() {
-  const value = use(QueueContext)
-  if (value === null) {
-    throw new Error('useQueue must be used within a QueueProvider')
-  }
-  return value
+  const store = useQueueStore('useQueue')
+  // selectQueue щоразу повертає новий об'єкт; useShallow порівнює його поля,
+  // тож компонент рендериться, лише коли змінилося одне з них.
+  return useStore(store, useShallow(selectQueue))
 }
 
 /** dispatch ред'юсера черги з найближчого QueueProvider. */
 export function useQueueDispatch() {
-  const dispatch = use(QueueDispatchContext)
-  if (dispatch === null) {
-    throw new Error('useQueueDispatch must be used within a QueueProvider')
-  }
-  return dispatch
+  const store = useQueueStore('useQueueDispatch')
+  return useStore(store, selectDispatch)
 }
