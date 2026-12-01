@@ -1,3 +1,6 @@
+import { getToken } from '../auth/session.js'
+import { HttpError } from './HttpError.js'
+
 // API-клієнт на fetch (§4.4). Обидва клієнти, цей і axiosClient.js (§4.5),
 // виконують той самий контракт, і його перевіряють ті самі тести,
 // tests/client.test.js:
@@ -18,11 +21,50 @@
 //   Запит гостя такого заголовка не має;
 // - post надсилає body як JSON із заголовком
 //   Content-Type: application/json.
+
+async function readErrorBody(response) {
+  const type = response.headers.get('Content-Type') ?? ''
+  if (!type.includes('application/json')) return null
+  try {
+    return await response.json()
+  } catch {
+    return null
+  }
+}
+
+async function request(path, { method = 'GET', body, signal } = {}) {
+  const headers = { Accept: 'application/json' }
+  const token = getToken()
+  if (token) headers.Authorization = `Bearer ${token}`
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+
+  let response
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
+    })
+  } catch (error) {
+    // Скасування — не помилка сервера: його кидаємо далі як є.
+    if (signal?.aborted) throw error
+    throw new HttpError(0, 'Сервер недоступний')
+  }
+
+  if (!response.ok) {
+    const errorBody = await readErrorBody(response)
+    const message = errorBody?.message ?? `Помилка ${response.status}`
+    throw new HttpError(response.status, message, errorBody)
+  }
+  return response.json()
+}
+
 export const fetchClient = {
-  async get() {
-    throw new Error('Not implemented: fetchClient.get')
+  get(path, { signal } = {}) {
+    return request(path, { signal })
   },
-  async post() {
-    throw new Error('Not implemented: fetchClient.post')
+  post(path, body, { signal } = {}) {
+    return request(path, { method: 'POST', body, signal })
   },
 }
