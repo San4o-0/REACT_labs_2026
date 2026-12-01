@@ -1,14 +1,17 @@
-import { Link, NavLink, Outlet } from 'react-router'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { signOut, useUser } from '../shared/auth/session.js'
 
 // Макет сайту: шапка над кожною сторінкою, а сторінка поточного маршруту —
 // у <Outlet />. Посилання React Router змінюють адресу без перезавантаження.
 export default function RootLayout() {
   const user = useUser()
+  const navigate = useNavigate()
 
+  // Без переходу захищена сторінка лишилася б на екрані: middleware працює
+  // лише тоді, коли відбувається перехід.
   function handleSignOut() {
     signOut()
-    // §4.6: після виходу — перехід на «Афішу».
+    navigate('/')
   }
 
   return (
