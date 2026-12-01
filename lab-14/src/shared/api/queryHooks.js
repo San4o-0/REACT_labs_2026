@@ -1,5 +1,6 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useUser } from '../auth/session.js'
+import { fetchClient } from './fetchClient.js'
 import {
   daySessionsQuery,
   movieQuery,
@@ -34,9 +35,24 @@ export function useTickets() {
 }
 
 export function useBooking(sessionId) {
+  const queryClient = useQueryClient()
   const session = useQuery(sessionQuery(sessionId))
-  return {
-    session,
-    book: { mutate: () => {}, isPending: false, isError: false, error: null },
-  }
+  const book = useMutation({
+    mutationFn: (seats) => fetchClient.post('/bookings', { sessionId, seats }),
+    // Кеш ще пам'ятає старі квитки й вільні місця, і вони свіжі: позначаємо
+    // їх застарілими. Те, що зараз на сторінці, TanStack Query запитує
+    // одразу, а решту — коли їх покажуть наступного разу.
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tickets'] })
+      queryClient.invalidateQueries({ queryKey: ['sessions'] })
+    },
+    // 409: місце тим часом зайняв інший глядач, тож застаріли всі дані
+    // сеансів: карта залу, вільні місця на «Розкладі» й на сторінці фільму.
+    onError: (error) => {
+      if (error.status === 409) {
+        queryClient.invalidateQueries({ queryKey: ['sessions'] })
+      }
+    },
+  })
+  return { session, book }
 }
