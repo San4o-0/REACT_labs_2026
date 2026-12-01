@@ -1,48 +1,53 @@
 import { useEffect, useRef } from 'react'
-import { useFetcher } from 'react-router'
+import { useFetcher, useLoaderData, useRevalidator } from 'react-router'
 
 // Хуки даних вкладки React Router (§4.9). Дані сторінці вже завантажив
 // loader її маршруту (loaders.js), тож хук не надсилає запитів: він читає
 // те, що повернув loader, і повертає це в тому самому вигляді, що й хуки
 // інших вкладок. Що повертає кожен хук, описано в useApi.js.
 //
-// Стартовий проєкт: заготовки, як у queryHooks.js. Кожна повертає помилку,
-// тож сторінки цієї вкладки показують «Не вдалося завантажити дані» з її
-// повідомленням. Поле book хука useBooking уже написано (useBookingAction
-// нижче).
-
-function notWritten() {
+// Одне поле того, що повернув loader маршруту сторінки: результат settle,
+// { data } чи { error }. Поки результату немає (одразу після переходу на
+// вкладку React Router loader повернув null, і роутер запускає його знову),
+// isPending — true. refetch() просить роутер знову запустити loader-и
+// сторінки.
+function useLoaderField(name) {
+  const loaderData = useLoaderData()
+  const revalidator = useRevalidator()
+  const result = loaderData?.[name]
   return {
-    data: undefined,
-    isPending: false,
-    isError: true,
-    error: new Error('Вкладку React Router ще не написано (§4.9)'),
-    refetch: () => {},
+    data: result?.data,
+    isPending: !result,
+    isError: Boolean(result?.error),
+    error: result?.error ?? null,
+    refetch: () => {
+      revalidator.revalidate()
+    },
   }
 }
 
 export function useMovies() {
-  return notWritten()
+  return useLoaderField('movies')
 }
 
 export function useMovie() {
-  return notWritten()
+  return useLoaderField('movie')
 }
 
 export function useMovieSessions() {
-  return notWritten()
+  return useLoaderField('sessions')
 }
 
 export function useDaySessions() {
-  return notWritten()
+  return useLoaderField('sessions')
 }
 
 export function useTickets() {
-  return notWritten()
+  return useLoaderField('tickets')
 }
 
 export function useBooking() {
-  const session = notWritten()
+  const session = useLoaderField('session')
   const book = useBookingAction()
   return { session, book }
 }
